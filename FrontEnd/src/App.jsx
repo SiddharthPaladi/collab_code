@@ -7,7 +7,7 @@ import Context, { UserContext } from "./context/Usercontext";
 import { Lamp } from "./components/Lamp";
 import Signup from "./components/Signup";
 import Login from "./components/Login";
-import { HoverEffect } from "./components/project-page/projects";
+import { HoverEffect } from "./components/project-page/Projects";
 import DocumentationPage from "./components/documentation";
 import Editor from "./components/Editor";
 import { GoogleOAuthProvider } from "@react-oauth/google";
