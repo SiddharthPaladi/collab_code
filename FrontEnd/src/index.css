@@ -1,6 +1,17 @@
 @import "tailwindcss";
 /* Add this to your index.css or App.css file */
 
+html.hide-page-scrollbar,
+body.hide-page-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+html.hide-page-scrollbar::-webkit-scrollbar,
+body.hide-page-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
 :root {
     /* Gray colors */
     --gray-50: #f9fafb;

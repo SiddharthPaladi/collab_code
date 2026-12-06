@@ -1,8 +1,8 @@
-import React, { useContext } from "react";
+import React, { useContext, useEffect } from "react";
 // Previously used for the old Lamp-based commented example:
 // import { Lamp } from "./components/Lamp";
 // import FloatingDockDesktop from "./components/FloatingDockDesktop";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Context, { UserContext } from "./context/Usercontext";
 import { Lamp } from "./components/Lamp";
 import Signup from "./components/Signup";
@@ -21,6 +21,23 @@ const ProtectedRoute = ({ children }) => {
   return user ? children : <Navigate to="/login" replace />;
 };
 
+const PageScrollbar = () => {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const shouldHide = pathname === "/" || pathname === "/documentation";
+    const pageRoots = [document.documentElement, document.body];
+
+    pageRoots.forEach((root) => root.classList.toggle("hide-page-scrollbar", shouldHide));
+
+    return () => {
+      pageRoots.forEach((root) => root.classList.remove("hide-page-scrollbar"));
+    };
+  }, [pathname]);
+
+  return null;
+};
+
 const App = () => {
 
   return (
@@ -28,6 +45,7 @@ const App = () => {
       
     <Context>
       <Router>
+        <PageScrollbar />
         <Routes>
           <Route path="/" element={<Lamp />} />
           <Route path="/developers" element={<Developers />} />

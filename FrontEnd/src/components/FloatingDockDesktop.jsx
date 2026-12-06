@@ -1,6 +1,6 @@
 import React, { useContext, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import { TiHome } from "react-icons/ti";
 import { GrProjects } from "react-icons/gr";
 import {
@@ -91,7 +91,7 @@ const FloatingDockDesktop = ({ className, visibleItems = {}, variant = "bottom" 
   };
 
   return (
-    <motion.div
+    <Motion.div
       onMouseMove={(event) => mouseX.set(event.pageX)}
       onMouseLeave={() => mouseX.set(Infinity)}
       className={cn(
@@ -110,7 +110,7 @@ const FloatingDockDesktop = ({ className, visibleItems = {}, variant = "bottom" 
           active={item.path === location.pathname}
         />
       ))}
-    </motion.div>
+    </Motion.div>
   );
 };
 
@@ -151,7 +151,7 @@ function IconContainer({ mouseX, title, icon, path, isExternal, navigate, onLogo
   };
 
   return (
-    <motion.div
+    <Motion.div
       ref={ref}
       role="button"
       tabIndex={0}
@@ -176,17 +176,17 @@ function IconContainer({ mouseX, title, icon, path, isExternal, navigate, onLogo
     >
       <AnimatePresence>
         {hovered && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 10, x: "-50%" }}
             animate={{ opacity: 1, y: 0, x: "-50%" }}
             exit={{ opacity: 0, y: 2, x: "-50%" }}
             className="px-2 py-0.5 whitespace-pre rounded-md bg-gray-800 border border-gray-600 text-white absolute left-1/2 -translate-x-1/2 -top-8 w-fit text-xs"
           >
             {title}
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
-      <motion.div
+      <Motion.div
         style={{ width: iconWidth, height: iconHeight }}
         className="flex items-center justify-center"
       >
@@ -205,8 +205,8 @@ function IconContainer({ mouseX, title, icon, path, isExternal, navigate, onLogo
             {icon}
           </div>
         )}
-      </motion.div>
-    </motion.div>
+      </Motion.div>
+    </Motion.div>
   );
 }
 
