@@ -14,7 +14,7 @@ import BrowserPreview from "./modals/BrowserPreview.jsx";
 import { receiveMessage, sendMessage, initializeSocket } from "@/config/socket.js";
 import { UserContext } from "@/context/Usercontext.jsx";
 import Message from "./Message.jsx";
-import { getWebContainer } from "@/config/webcontainer.js"; 
+import { getWebContainer } from "@/config/webcontainer.js";
 import { Editor as MonacoEditor } from "@monaco-editor/react";
 import * as Y from "yjs";
 import { WebsocketProvider } from "y-websocket";
@@ -79,11 +79,11 @@ const getFileIcon = (name) => {
 const FileTreeNode = ({ name, node, currentPath, currentFile, onSelect }) => {
   const isDir = 'directory' in node;
   const [isOpen, setIsOpen] = useState(false);
-  
+
   if (isDir) {
     return (
       <div className="pl-2 mt-1">
-        <div 
+        <div
           className="flex items-center space-x-2 text-gray-300 hover:bg-gray-700/50 p-1 rounded cursor-pointer transition-colors"
           onClick={() => setIsOpen(!isOpen)}
         >
@@ -107,9 +107,9 @@ const FileTreeNode = ({ name, node, currentPath, currentFile, onSelect }) => {
       </div>
     );
   }
-  
+
   return (
-    <div 
+    <div
       className={`flex items-center space-x-2 text-gray-300 hover:bg-gray-600/50 p-1 pl-2 mt-1 rounded cursor-pointer transition-colors ${
         currentFile === currentPath ? 'bg-cyan-600/30 text-cyan-200' : ''
       }`}
@@ -138,6 +138,8 @@ const Editor = () => {
   const [messages, setMessages] = useState([]);
   const messagesEndRef = useRef(null);
   const [webContainer, setWebContainer] = useState(null);
+  const [webContainerError, setWebContainerError] = useState(null);
+  const [shellReady, setShellReady] = useState(false);
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 });
 
   // --- File Tree States ---
@@ -157,7 +159,7 @@ const Editor = () => {
   const ydocRef = useRef(new Y.Doc());
   const providerRef = useRef(null);
   const bindingRef = useRef(null);
-  
+
   // Terminal & Shell refs
   const terminalRef = useRef(null);
   const shellProcessRef = useRef(null);
@@ -168,7 +170,7 @@ const Editor = () => {
     if (!projectData?._id) return;
     const wsUrl = apiBaseUrl.replace(/^http/, 'ws') + '/yjs';
     providerRef.current = new WebsocketProvider(wsUrl, projectData._id, ydocRef.current);
-    
+
     return () => {
       providerRef.current?.destroy();
     };
@@ -176,18 +178,18 @@ const Editor = () => {
 
   const bindEditor = useCallback(() => {
     if (!editorRef.current || !currentFile) return;
-    
+
     if (bindingRef.current) {
       bindingRef.current.destroy();
       bindingRef.current = null;
     }
-    
+
     const ytext = ydocRef.current.getText(currentFile);
-    
+
     if (ytext.length === 0 && fileTreeRef.current[currentFile]?.file?.contents) {
       ytext.insert(0, fileTreeRef.current[currentFile].file.contents);
     }
-    
+
     bindingRef.current = new MonacoBinding(
       ytext,
       editorRef.current.getModel(),
@@ -207,7 +209,7 @@ const Editor = () => {
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, async () => {
       console.log("Saving & syncing all files to WebContainer...");
       const latestFileTree = { ...fileTreeRef.current };
-      
+
       Object.keys(latestFileTree).forEach(fileName => {
         const ytext = ydocRef.current.getText(fileName);
         if (ytext && ytext.length > 0) {
@@ -216,7 +218,7 @@ const Editor = () => {
           };
         }
       });
-      
+
       setFileTree(latestFileTree);
 
       if (webContainer) {
@@ -336,9 +338,13 @@ const Editor = () => {
     initializeSocket({ projectId: projectData._id });
     if(!webContainer) {
       console.log("Initializing WebContainer...");
-      getWebContainer().then(container => { 
+      getWebContainer().then(container => {
         setWebContainer(container);
+        setWebContainerError(null);
         console.log("WebContainer initialized:", container);
+      }).catch(error => {
+        console.error("Failed to initialize WebContainer:", error);
+        setWebContainerError(error);
       });
     }
     scrollToBottom();
@@ -426,7 +432,7 @@ const Editor = () => {
      if (!projectData?._id) return;
     setIsModalOpen(false);
     if (selectedUsers.length === 0) return;
-    
+
     axios
       .put("/projects/add-user", {
         projectid: projectData._id,
@@ -437,10 +443,10 @@ const Editor = () => {
         axios.get(`/projects/get-project/${projectData._id}`).then((res) => {
           setProjectData(res.data);
         });
-        
+
         // Refresh the list of users not in project
         fetchUsersNotInProject();
-        
+
         // Clear selected users
         setSelectedUsers([]);
       })
@@ -583,7 +589,7 @@ const Editor = () => {
   const startShell = useCallback(async (term) => {
     if (shellStartedRef.current || !webContainer) return;
     shellStartedRef.current = true;
-    
+
     try {
       const latestFileTree = { ...fileTreeRef.current };
       Object.keys(latestFileTree).forEach(fileName => {
@@ -594,7 +600,7 @@ const Editor = () => {
           };
         }
       });
-      
+
       if (Object.keys(latestFileTree).length > 0) {
         await webContainer.mount(buildWebContainerTree(latestFileTree));
       }
@@ -610,20 +616,43 @@ const Editor = () => {
 
       const input = shellProcess.input.getWriter();
       inputWriterRef.current = input;
-      
+      setShellReady(true);
+
       term.onData((data) => {
         input.write(data);
       });
     } catch (error) {
       console.error("Failed to start shell:", error);
       shellStartedRef.current = false;
+      setShellReady(false);
+      term.writeln(`\r\nFailed to start shell: ${error instanceof Error ? error.message : String(error)}\r\n`);
     }
+  }, [webContainer]);
+
+  useEffect(() => {
+    if (!webContainer) return;
+
+    return webContainer.on('server-ready', (port, url) => {
+      setIframeUrl(url);
+      setServerPort(port);
+      console.log(`Server is ready at ${url}, port: ${port}`);
+    });
   }, [webContainer]);
 
   // Handle Run Code functionality
   const handleRunCode = async () => {
+    if (!webContainer) {
+      console.warn("WebContainer is not ready to run the project.");
+      return;
+    }
+
+    if (!inputWriterRef.current) {
+      console.warn("Terminal shell is not ready yet.");
+      return;
+    }
+
     console.log("Running code...");
-    
+
     // Sync latest content from Yjs into fileTree before running
     const latestFileTree = { ...fileTreeRef.current };
     Object.keys(latestFileTree).forEach(fileName => {
@@ -639,13 +668,6 @@ const Editor = () => {
     if (latestFileTree) {
       await webContainer?.mount(buildWebContainerTree(latestFileTree));
     }
-
-    // Register event listener before starting processes to avoid missing events
-    webContainer.on('server-ready', (port, url) => {
-      setIframeUrl(url);
-      setServerPort(port);
-      console.log(`Server is ready at ${url}, port: ${port}`);
-    });
 
     if (inputWriterRef.current) {
       // Send Ctrl+C to safely terminate any currently running server
@@ -683,7 +705,7 @@ const Editor = () => {
   return (
     <div className="font-inter h-screen w-full bg-[#0B172A] select-none overflow-hidden text-slate-300 flex">
       <PanelGroup orientation="horizontal">
-        
+
         {/* LEFT SIDEBAR (Explorer) */}
         <Panel defaultSize={15} minSize={10} className="flex flex-col p-1">
           <div className="flex-1 bg-slate-800/80 rounded-xl border border-slate-700/50 flex flex-col overflow-hidden shadow-lg">
@@ -736,7 +758,7 @@ const Editor = () => {
         {/* MIDDLE WORKSPACE (Editor + Terminal) */}
         <Panel defaultSize={60} minSize={30} className="flex flex-col p-1">
           <PanelGroup orientation="vertical">
-            
+
             {/* Editor Top */}
             <Panel defaultSize={70} minSize={30} className="flex flex-col pb-1">
               <div className="flex-1 bg-slate-800/80 rounded-xl border border-slate-700/50 flex flex-col overflow-hidden shadow-lg relative">
@@ -749,11 +771,11 @@ const Editor = () => {
                       </div>
                     )}
                     {openFiles.map((file, index) => (
-                      <div 
-                        key={index} 
+                      <div
+                        key={index}
                         className={`flex items-center space-x-2 px-4 h-full min-w-max text-sm cursor-pointer border-r border-slate-700/50 transition-colors ${
-                          currentFile === file 
-                            ? 'bg-slate-800/80 text-cyan-300 border-t-2 border-t-cyan-500 shadow-inner' 
+                          currentFile === file
+                            ? 'bg-slate-800/80 text-cyan-300 border-t-2 border-t-cyan-500 shadow-inner'
                             : 'bg-slate-900/50 text-slate-400 hover:bg-slate-800 border-t-2 border-t-transparent'
                         }`}
                         onClick={() => setCurrentFile(file)}
@@ -771,7 +793,7 @@ const Editor = () => {
                   </div>
                   {/* Action Buttons */}
                   <div className="flex items-center space-x-2 px-3 h-full border-l border-slate-700/50 bg-slate-800/50">
-                    <button 
+                    <button
                       onClick={() => setIsIframeModalOpen(true)}
                       className={`flex items-center space-x-2 px-3 py-1.5 rounded-md transition-colors shadow-md ${iframeUrl ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-slate-700 text-slate-400 cursor-not-allowed'}`}
                       title={iframeUrl ? "Open Browser Preview" : "Run code first to open browser"}
@@ -780,17 +802,18 @@ const Editor = () => {
                       <TbBrowser size={16} />
                       <span className="text-xs font-bold uppercase tracking-wider">Browser</span>
                     </button>
-                    <button 
+                    <button
                       onClick={handleRunCode}
-                      className="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-md transition-colors shadow-md"
-                      title="Run Project"
+                      disabled={!webContainer || !shellReady}
+                      className="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-md transition-colors shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+                      title={webContainerError?.message || (shellReady ? "Run Project" : "Wait for the terminal shell to be ready")}
                     >
                       <TbPlayerPlay size={16} className="fill-current" />
                       <span className="text-xs font-bold uppercase tracking-wider">Run</span>
                     </button>
                   </div>
                 </div>
-                
+
                 {/* Monaco Editor */}
                 <div className="flex-1 bg-slate-900 overflow-hidden">
                   {currentFile ? (
@@ -842,8 +865,14 @@ const Editor = () => {
               <div className="flex-1 bg-slate-900 rounded-xl border border-slate-700/50 flex flex-col overflow-hidden shadow-lg">
                 <div className="h-9 flex items-center justify-between px-4 bg-slate-800/80 border-b border-slate-700/50 text-xs font-bold uppercase tracking-wider text-slate-400">
                   <span>Terminal</span>
-                  <span className="flex items-center gap-1.5 text-[10px] font-medium normal-case tracking-normal text-slate-500">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" /> Shell ready
+                  <span
+                    className={`flex items-center gap-1.5 text-[10px] font-medium normal-case tracking-normal ${
+                      webContainerError ? "text-red-400" : shellReady ? "text-emerald-400" : "text-slate-500"
+                    }`}
+                    title={webContainerError?.message || undefined}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${webContainerError ? "bg-red-400" : shellReady ? "bg-emerald-400/80" : "bg-slate-500"}`} />
+                    {webContainerError ? "WebContainer failed" : shellReady ? "Shell ready" : webContainer ? "Starting shell..." : "Starting WebContainer..."}
                   </span>
                 </div>
                 <div className="flex-1 overflow-hidden p-2">
@@ -853,7 +882,7 @@ const Editor = () => {
                 </div>
               </div>
             </Panel>
-            
+
           </PanelGroup>
         </Panel>
 
@@ -886,7 +915,7 @@ const Editor = () => {
                 </button>
               </div>
             </div>
-            
+
             <Chat
               messages={messages}
               user={user}
